@@ -1,9 +1,10 @@
 # PyPI publishing
 
-GitHub Releases remain the primary distribution channel. The separate
-**Publish to PyPI** workflow is manually dispatched from main with an
-existing stable tag. Its `publish` input defaults to false. Verification
-does not request an OIDC token, grant access, or upload to PyPI.
+MoodleBridge is available on [PyPI](https://pypi.org/project/moodlebridge/)
+starting with v1.5.0. GitHub Releases are the source of the signed distribution
+artifacts. The separate **Publish to PyPI** workflow is manually dispatched
+from main with an existing stable tag. Its `publish` input defaults to false.
+Verification does not request an OIDC token, grant access, or upload to PyPI.
 
 The verification job checks the tag and tracked source, exact wheel and
 source archive names, SHA-256 digests, package metadata and GitHub signed
@@ -12,7 +13,13 @@ contents. The publish job receives the exact verified bytes, checks their
 digests again, and uses the pinned official PyPA publishing action. It
 runs only with the explicit publish input and the `pypi` environment.
 
-## Owner setup (before any publish dispatch)
+## Owner setup (initial setup or reconfiguration)
+
+The initial Trusted Publisher setup and first publication succeeded for
+v1.5.0. Both files served by PyPI matched the GitHub release byte-for-byte,
+and a hash-verified index installation passed the offline regression suite.
+The following procedure documents the required configuration, not a pending
+user task. Recheck the existing publisher before each new publication.
 
 1. Configure a GitHub Actions environment named `pypi`, restrict it to the
    main branch, and configure appropriate deployment approvals.

@@ -1,6 +1,6 @@
 # MoodleBridge
 
-[![CI](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml) [![Moodle integration](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml) [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/moodlebridge)](https://pypi.org/project/moodlebridge/) [![CI](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml) [![Moodle integration](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml) [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Read-only access to your Moodle courses from the terminal and from AI assistants.**
 
@@ -15,23 +15,36 @@ VS Code and other MCP clients, you can:
 - check grades and feedback
 - extract text from course PDFs
 - optionally index selected course sources locally and search historical snapshots
-- mirror a course's files to a folder
+- mirror a course's files to a folder, with optional content verification
 
-[Install v1.5.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.5.0)
+[Install](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.5.0)
 
 ## Install
 
-MoodleBridge needs Python 3.12 or newer. Install it as a standalone command
-with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
+MoodleBridge needs Python 3.12 or newer. Install it from [PyPI](https://pypi.org/project/moodlebridge/)
+as a standalone command with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.5.0
+uv tool install moodlebridge
 # or
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.5.0
+pipx install moodlebridge
 ```
 
-Every [GitHub release](https://github.com/bassemzouari/MoodleBridge/releases)
-also includes a wheel and a source archive.
+To upgrade an installation from PyPI, use `uv tool upgrade moodlebridge` or
+`pipx upgrade moodlebridge`. To pin a particular version, install `moodlebridge==1.5.0`.
+Existing Git-based tool installations may need to be reinstalled from PyPI
+rather than upgraded in place.
+
+Alternatively, install the pinned GitHub tag:
+
+```console
+uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.5.0
+```
+
+The [v1.5.0 GitHub release](https://github.com/BassemZouari/MoodleBridge/releases/tag/v1.5.0)
+includes a wheel and a source archive with signed build provenance. PyPI
+publication uses the same verified distribution files; see the
+[release procedure](docs/pypi-publishing.md).
 
 ## Quick start
 
