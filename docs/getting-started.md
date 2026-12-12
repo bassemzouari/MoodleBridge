@@ -16,11 +16,11 @@ pipx install moodlebridge
 ```
 
 For an existing virtual environment, use `python -m pip install moodlebridge`.
-Use `moodlebridge==1.5.0` in place of `moodlebridge` to select this exact version.
+Use `moodlebridge==1.6.0` in place of `moodlebridge` to select this exact version.
 A pinned GitHub installation is also available:
 
 ```console
-uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.5.0
+uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.6.0
 ```
 
 Check the installation:
