@@ -49,7 +49,11 @@ jobs:
         run: uv run python integration/lab.py teacher-rest-probe
       - name: Show container logs
         if: failure()
-        run: docker compose -f integration/compose.yaml logs --tail 200
+        # Existing student fixture downloads use query-string tokens. Never
+        # echo those token values into the public failure log.
+        run: |
+          set -o pipefail
+          docker compose -f integration/compose.yaml logs --tail 200 | sed -E 's/([?&](wstoken|token|privatetoken)=)[^&[:space:]"]+/\1[REDACTED]/gI'
       - name: Remove the site
         if: always()
         run: uv run python integration/lab.py down

@@ -129,10 +129,43 @@ function mb_rest(string $token, string $function, array $params = []): array {
             fwrite(STDERR, 'REST transport status=' . (int)$status . '; curl_errno=' . curl_errno($ch) . PHP_EOL);
             throw new RuntimeException('REST transport failed.');
         }
+        $contenttype = strtolower((string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE));
     } finally {
         curl_close($ch);
     }
-    $decoded = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+    try {
+        $decoded = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        // Report only fixed categories and numeric metadata, never raw headers
+        // or response bytes. Unexpected formats still fail qualification.
+        $media = match (true) {
+            str_starts_with($contenttype, 'application/json') => 'json',
+            str_starts_with($contenttype, 'application/xml'),
+            str_starts_with($contenttype, 'text/xml') => 'xml',
+            str_starts_with($contenttype, 'text/html') => 'html',
+            str_starts_with($contenttype, 'text/plain') => 'text',
+            default => 'other',
+        };
+        $trimmed = ltrim($body);
+        $shape = match (true) {
+            $trimmed === '' => 'empty',
+            str_starts_with($trimmed, '<?xml'), str_starts_with($trimmed, '<EXCEPTION') => 'xml',
+            str_starts_with(strtolower($trimmed), '<!doctype'),
+            str_starts_with(strtolower($trimmed), '<html') => 'html',
+            str_starts_with($trimmed, '{'), str_starts_with($trimmed, '[') => 'json-like',
+            str_starts_with($body, "\x1f\x8b") => 'gzip',
+            default => 'other',
+        };
+        fwrite(STDERR, 'REST invalid JSON: media=' . $media . '; shape=' . $shape
+            . '; bytes=' . strlen($body) . '; json_code=' . $e->getCode() . PHP_EOL);
+        foreach (['upgrade', 'maintenance', 'deprecated', 'warning', 'fatal error',
+                'webservice_access_exception', 'invalidtoken'] as $marker) {
+            if (stripos($body, $marker) !== false) {
+                fwrite(STDERR, 'REST response marker: ' . $marker . PHP_EOL);
+            }
+        }
+        throw $e;
+    }
     mb_assert(is_array($decoded), 'Invalid REST response.');
     return $decoded;
 }
