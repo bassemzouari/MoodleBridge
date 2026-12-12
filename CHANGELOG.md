@@ -6,6 +6,10 @@ All notable changes to MoodleBridge are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject duplicate calendar event identities before creating an export file.
+
 ### Internal
 
 - Isolate calendar serialization from account-specific deadline projection,

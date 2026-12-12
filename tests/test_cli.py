@@ -352,6 +352,14 @@ def test_calendar_duplicate_identity_no_file(
         lambda *args, **kwargs: [deadline(), deadline(name="Conflicting")],
     )
     target = tmp_path / "duplicate.ics"
-    code, _, err = run("calendar", str(target))
+    code, out, err = run("calendar", str(target))
     assert code == 1 and "Duplicate calendar event identity" in err
+    assert out == ""
     assert not target.exists()
+    assert list(tmp_path.glob(".moodlebridge-calendar-*.part")) == []
+    target.write_bytes(b"existing calendar")
+    code, out, err = run("calendar", str(target))
+    assert code == 1 and "Duplicate calendar event identity" in err
+    assert out == ""
+    assert target.read_bytes() == b"existing calendar"
+    assert list(tmp_path.glob(".moodlebridge-calendar-*.part")) == []
