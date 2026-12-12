@@ -6,6 +6,11 @@ All notable changes to MoodleBridge are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in sync content verification with hash comparisons, local-edit protection,
+  byte-identical file preservation and completed-download byte accounting.
+
 ### Development infrastructure
 
 - Manual, opt-in PyPI publishing from verified GitHub release artifacts,

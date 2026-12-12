@@ -843,7 +843,12 @@ def cmd_sync(ctx: Context) -> None:
             print(f"  {item.action:<9} {item.path}" + (f"  ({item.detail})" if item.detail else ""))
 
     report = sync_course(
-        client, course, Path(ctx.args.destination), dry_run=ctx.args.dry_run, progress=progress
+        client,
+        course,
+        Path(ctx.args.destination),
+        dry_run=ctx.args.dry_run,
+        verify_content=ctx.args.verify_content,
+        progress=progress,
     )
 
     def human() -> None:
@@ -854,6 +859,11 @@ def cmd_sync(ctx: Context) -> None:
             f"{report.count('skipped', 'failed')} skipped or failed"
             + ("  [dry run: nothing written]" if report.dry_run else "")
         )
+        if ctx.args.verify_content:
+            print(
+                f"{report.count('verified')} byte-identical; "
+                f"{size(report.transferred_bytes)} received in completed downloads"
+            )
 
     ctx.out.emit(report, human)
     if report.count("failed"):
@@ -1046,7 +1056,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("sync", cmd_sync, "download a course's files into a folder without deleting anything")
     course_arg(p)
     p.add_argument("destination", help="folder for this course's files")
-    p.add_argument("--dry-run", action="store_true", help="show what would happen")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="show what would happen")
+    mode.add_argument(
+        "--verify-content",
+        action="store_true",
+        help="re-download managed unedited files to compare bytes",
+    )
     p = add("mcp", cmd_mcp, "run the MCP server on stdio (for AI assistants)")
     p.add_argument("--index", help="opt in to live retrieval from one local knowledge index")
     p.add_argument("--index-course", type=int, help="numeric course ID for the opted-in index")

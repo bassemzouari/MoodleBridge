@@ -381,3 +381,115 @@ def test_update_write_error_is_reported(client, fake, tmp_path, monkeypatch):
     assert target.read_bytes() == b"%PDF-fake!!"
     assert not list(tmp_path.rglob("*.part"))
     assert not (tmp_path / LOCK).exists()
+
+
+def test_verify_content_detects_same_metadata_replacement(client, fake, tmp_path):
+    first = sync_course(client, 101, tmp_path)
+    assert first.transferred_bytes == first.downloaded_bytes
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    other = tmp_path / "01 Week 1_ Sorting" / "Slides" / "intro.txt"
+    original_stat = other.stat()
+    fake.files["/30/mod_resource/content/1/syllabus.pdf"] = b"%PDF-new!!!"
+    normal = sync_course(client, 101, tmp_path)
+    assert normal.count("unchanged") == 3 and normal.transferred_bytes == 0
+    assert target.read_bytes() == b"%PDF-fake!!"
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert [i.action for i in report.items] == ["updated", "verified", "verified"]
+    assert target.read_bytes() == b"%PDF-new!!!"
+    assert other.stat().st_mtime_ns == original_stat.st_mtime_ns
+    assert report.downloaded_bytes == len(b"%PDF-new!!!")
+    assert report.transferred_bytes == first.transferred_bytes
+    assert report.to_dict()["transferred_bytes"] == first.transferred_bytes
+    repeat = sync_course(client, 101, tmp_path, verify_content=True)
+    assert repeat.count("verified") == 3 and repeat.downloaded_bytes == 0
+    assert repeat.transferred_bytes == first.transferred_bytes
+    assert not list(tmp_path.rglob("*.part"))
+
+
+def test_verify_content_preserves_disguised_edit(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    before = target.stat()
+    target.write_bytes(b"%PDF-mine!!")
+    os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
+    fake.files["/30/mod_resource/content/1/syllabus.pdf"] = b"%PDF-new!!!"
+    before_entry = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert [i.action for i in report.items] == ["kept", "verified", "verified"]
+    assert target.read_bytes() == b"%PDF-mine!!"
+    assert read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"] == before_entry
+    assert report.transferred_bytes == sum(i.size for i in report.items if i.action == "verified")
+
+
+def test_verify_content_identical_bytes_with_changed_metadata(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    before = target.stat()
+    old = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    contents = fake.handlers["core_course_get_contents"]({})
+    contents[0]["modules"][1]["contents"][0]["timemodified"] += 60
+    fake.handlers["core_course_get_contents"] = lambda p: contents
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert report.count("verified") == 3
+    assert target.stat().st_mtime_ns == before.st_mtime_ns
+    new = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    assert new["modified"] != old["modified"] and new["sha256"] == old["sha256"]
+    assert sync_course(client, 101, tmp_path).count("unchanged") == 3
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_verify_content_detects_edit_during_download(client, fake, tmp_path, monkeypatch, changed):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    old = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    if changed:
+        fake.files["/30/mod_resource/content/1/syllabus.pdf"] = b"%PDF-new!!!"
+    download = client.download
+
+    def concurrent_write(url, handle, **kwargs):
+        size = download(url, handle, **kwargs)
+        if url.split("?", 1)[0].endswith("/syllabus.pdf"):
+            target.write_bytes(b"local edit")
+        return size
+
+    monkeypatch.setattr(client, "download", concurrent_write)
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert report.items[0].action == "kept"
+    assert target.read_bytes() == b"local edit"
+    assert report.transferred_bytes == sum(i.size for i in report.items)
+    assert read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"] == old
+    assert not list(tmp_path.rglob("*.part"))
+
+
+def test_verify_content_failed_download_and_restore(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    old = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    del fake.files["/30/mod_resource/content/1/syllabus.pdf"]
+    (tmp_path / "01 Week 1_ Sorting" / "Slides" / "extra" / "deep.txt").unlink()
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert [i.action for i in report.items] == ["failed", "verified", "restored"]
+    assert target.read_bytes() == b"%PDF-fake!!"
+    assert read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"] == old
+    assert report.transferred_bytes == sum(i.size for i in report.items[1:])
+    assert not list(tmp_path.rglob("*.part"))
+    assert not (tmp_path / LOCK).exists()
+
+
+def test_verify_content_dry_run_refused_before_any_io(client, fake, tmp_path):
+    root = tmp_path / "absent"
+    with pytest.raises(SyncError, match="cannot be combined"):
+        sync_course(client, 101, root, dry_run=True, verify_content=True)
+    assert not root.exists() and not fake.requests
+
+
+def test_verify_content_does_not_fetch_unlisted_files(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    contents = fake.handlers["core_course_get_contents"]({})
+    contents[0]["modules"][1]["contents"] = []
+    fake.handlers["core_course_get_contents"] = lambda p: contents
+    before = len(fake.requests)
+    report = sync_course(client, 101, tmp_path, verify_content=True)
+    assert report.count("verified") == 2
+    assert (tmp_path / "00 General" / "syllabus.pdf").read_bytes() == b"%PDF-fake!!"
+    assert all(not r.url.path.endswith("/syllabus.pdf") for r in fake.requests[before:])
