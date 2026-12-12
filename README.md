@@ -17,7 +17,7 @@ VS Code and other MCP clients, you can:
 - optionally index selected course sources locally and search historical snapshots
 - mirror a course's files to a folder, with optional content verification
 
-[Install](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.6.0)
+[Install](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.7.0)
 
 ## Install
 
@@ -31,17 +31,17 @@ pipx install moodlebridge
 ```
 
 To upgrade an installation from PyPI, use `uv tool upgrade moodlebridge` or
-`pipx upgrade moodlebridge`. To pin a particular version, install `moodlebridge==1.6.0`.
+`pipx upgrade moodlebridge`. To pin a particular version, install `moodlebridge==1.7.0`.
 Existing Git-based tool installations may need to be reinstalled from PyPI
 rather than upgraded in place.
 
 Alternatively, install the pinned GitHub tag:
 
 ```console
-uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.6.0
+uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.7.0
 ```
 
-The [v1.6.0 GitHub release](https://github.com/BassemZouari/MoodleBridge/releases/tag/v1.6.0)
+The [v1.7.0 GitHub release](https://github.com/BassemZouari/MoodleBridge/releases/tag/v1.7.0)
 includes a wheel and a source archive with signed build provenance. PyPI
 publication uses the same verified distribution files; see the
 [release procedure](docs/pypi-publishing.md).
