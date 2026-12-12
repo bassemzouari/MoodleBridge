@@ -81,3 +81,36 @@ def test_empty_and_naive_time():
         render()
     with pytest.raises(ValueError, match="timezone-aware"):
         render(deadline(due=STAMP.replace(tzinfo=None)))
+
+
+def test_shared_calendar_preserves_released_serialization():
+    import hashlib
+
+    assert (
+        hashlib.sha256(render(deadline())).hexdigest()
+        == "33c823313701d44c982dbbaadcbf5f1e741f56444f8fe8b0c29780be188bca22"
+    )
+    assert (
+        hashlib.sha256(render(deadline(event_id=0), deadline(event_id=2, name="abc"))).hexdigest()
+        == "5926a23dcae8722f6864b4939987e55d54768b925cecc210ef08d952e8ed36db"
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_uid", ["a" * 63, "a" * 64 + "\r\nATTACH:x", "a" * 64 + ";x", "A" * 64]
+)
+def test_shared_renderer_rejects_unsafe_identity(bad_uid):
+    from moodlebridge._shared.calendar import CalendarEvent
+    from moodlebridge._shared.calendar import render as render_shared
+
+    with pytest.raises(ValueError, match="identity"):
+        render_shared([CalendarEvent(bad_uid, STAMP, "Synthetic")], stamp=STAMP)
+
+
+def test_duplicate_calendar_identity_refused():
+    from moodlebridge.errors import ProtocolError
+
+    first = deadline(event_id=0)
+    for duplicate in (first, replace(first, name="Conflicting")):
+        with pytest.raises(ProtocolError, match="Duplicate calendar event identity"):
+            render(first, duplicate)

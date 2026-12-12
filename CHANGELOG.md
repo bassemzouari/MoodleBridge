@@ -4,6 +4,17 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Reject duplicate calendar event identities before creating an export file.
+
+### Internal
+
+- Isolate calendar serialization from account-specific deadline projection,
+  retaining the existing CLI output and event identities.
+
 ## [1.6.0] - 2026-12-12
 
 ### Added
