@@ -337,3 +337,21 @@ def test_calendar_publication_failure(
     assert code == 1 and "synthetic publication failure" in err
     assert not destination.exists()
     assert list(tmp_path.glob(".moodlebridge-calendar-*.part")) == []
+
+
+@pytest.mark.usefixtures("configured")
+def test_calendar_duplicate_identity_no_file(
+    run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from moodlebridge.client import MoodleClient
+    from tests.test_calendar import deadline
+
+    monkeypatch.setattr(
+        MoodleClient,
+        "deadlines",
+        lambda *args, **kwargs: [deadline(), deadline(name="Conflicting")],
+    )
+    target = tmp_path / "duplicate.ics"
+    code, _, err = run("calendar", str(target))
+    assert code == 1 and "Duplicate calendar event identity" in err
+    assert not target.exists()
