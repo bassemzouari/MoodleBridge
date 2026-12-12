@@ -101,6 +101,26 @@ $proxyip = gethostbyname('proxy');
 mb_assert(filter_var($proxyip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false, 'Lab proxy unavailable.');
 $ca = '/tmp/mbteacherlab-ca.pem';
 mb_assert(is_readable($ca), 'Lab CA missing.');
+// Moodle 4.5 sets arg_separator.output to &amp; during bootstrap. A
+// form-urlencoded HTTP body must use literal ampersands regardless of INI.
+function mb_form_body(array $fields): string {
+    return http_build_query($fields, '', '&', PHP_QUERY_RFC1738);
+}
+
+// Exercise the exact encoder under the Moodle 4.5 setting with dummy data.
+$originalseparator = ini_get('arg_separator.output');
+try {
+    mb_assert(ini_set('arg_separator.output', '&amp;') !== false, 'Cannot exercise form separator.');
+    $example = ['wstoken' => 'dummy +&=', 'wsfunction' => 'local_example', 'groupid' => '42'];
+    parse_str(http_build_query($example), $legacyfields);
+    mb_assert($legacyfields !== $example, 'Legacy separator failure not reproduced.');
+    parse_str(mb_form_body($example), $roundtrip);
+    mb_assert($roundtrip === $example, 'Form body roundtrip failed.');
+    fwrite(STDERR, 'PASS explicit form encoding under Moodle 4.5 separator' . PHP_EOL);
+} finally {
+    ini_set('arg_separator.output', $originalseparator);
+}
+
 function mb_rest(string $token, string $function, array $params = []): array {
     global $proxyip, $ca;
     $body = '';
@@ -110,7 +130,7 @@ function mb_rest(string $token, string $function, array $params = []): array {
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
-        CURLOPT_POSTFIELDS => http_build_query([
+        CURLOPT_POSTFIELDS => mb_form_body([
             'wstoken' => $token, 'wsfunction' => $function,
         ] + $params),
         CURLOPT_RESOLVE => ['localhost:8443:' . $proxyip],
@@ -186,7 +206,7 @@ function mb_rest(string $token, string $function, array $params = []): array {
 }
 $passed = 0;
 function mb_check_rest(string $label, string $token, ?array $expected, array $params = [],
-        string $function = 'local_mbteacherlab_roster_band'): void {
+        string $function = 'local_mbteacherlab_roster_band', ?string $expectederror = null): void {
     global $passed, $mbstage;
     $mbstage = 'REST case ' . $label;
     $before = mb_records_digest();
@@ -195,6 +215,9 @@ function mb_check_rest(string $label, string $token, ?array $expected, array $pa
         mb_assert(isset($result['exception'], $result['errorcode'])
             && !array_key_exists('status', $result) && !array_key_exists('roster_band', $result),
             'Expected Moodle denial: ' . $label);
+        if ($expectederror !== null) {
+            mb_assert($result['errorcode'] === $expectederror, 'Unexpected denial category: ' . $label);
+        }
     } else {
         if ($result !== $expected) {
             $code = $result['errorcode'] ?? '';
@@ -233,14 +256,15 @@ try {
     $ws->add_ws_authorised_user((object)['externalserviceid' => $secondid, 'userid' => $teacher->id]);
     $wrongservice = mb_test_token($second, $teacher->id, $system, time() + 1800);
     mb_set_scope($approved);
-    mb_check_rest('disabled service', $token, null);
+    mb_check_rest('disabled service', $token, null, expectederror: 'accessexception');
     $DB->set_field('external_services', 'enabled', 1, ['id' => $service->id]);
     mb_check_rest('approved roster', $token, $band);
     mb_check_rest('wrong service', $wrongservice, null);
     mb_check_rest('other actor', $wrongactor, null);
     mb_check_rest('expired token', $expired, null);
     mb_check_rest('wrong context', $wrongcontext, null);
-    mb_check_rest('unexpected selector', $token, null, ['groupid' => $foreign->id]);
+    mb_check_rest('unexpected selector', $token, null, ['groupid' => $foreign->id],
+        expectederror: 'invalidparameter');
     mb_check_rest('not a general purpose token', $token, null, [], 'core_webservice_get_site_info');
     $ws->remove_ws_authorised_user($teacher, $service->id);
     mb_check_rest('removed service membership', $token, null);
