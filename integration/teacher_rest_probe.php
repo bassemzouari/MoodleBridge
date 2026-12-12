@@ -104,11 +104,14 @@ mb_assert(is_readable($ca), 'Lab CA missing.');
 function mb_rest(string $token, string $function, array $params = []): array {
     global $proxyip, $ca;
     $body = '';
-    $ch = curl_init('https://localhost:8443/webservice/rest/server.php');
+    // Moodle accepts the non-secret response-format selector in GET or POST.
+    // Keep the format explicit in the URL, including for early REST errors.
+    $ch = curl_init('https://localhost:8443/webservice/rest/server.php?moodlewsrestformat=json');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
         CURLOPT_POSTFIELDS => http_build_query([
-            'wstoken' => $token, 'wsfunction' => $function, 'moodlewsrestformat' => 'json',
+            'wstoken' => $token, 'wsfunction' => $function,
         ] + $params),
         CURLOPT_RESOLVE => ['localhost:8443:' . $proxyip],
         CURLOPT_CAINFO => $ca, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
@@ -162,6 +165,18 @@ function mb_rest(string $token, string $function, array $params = []): array {
                 'webservice_access_exception', 'invalidtoken'] as $marker) {
             if (stripos($body, $marker) !== false) {
                 fwrite(STDERR, 'REST response marker: ' . $marker . PHP_EOL);
+            }
+        }
+        if ($shape === 'xml') {
+            // Recognize only exact known Moodle error-code elements. Never log
+            // arbitrary XML, its message, or any extracted attacker text.
+            foreach (['accessexception', 'invalidtoken', 'missingparam', 'invalidparameter',
+                    'upgraderunning', 'sitemaintenance', 'generalexceptionmessage',
+                    'codingerror', 'invalidrecord', 'dmlreadexception', 'scopedenied',
+                    'wsaccessusersuspended', 'requireloginerror', 'nopermissions'] as $knowncode) {
+                if (str_contains($body, '<ERRORCODE>' . $knowncode . '</ERRORCODE>')) {
+                    fwrite(STDERR, 'REST XML error category: ' . $knowncode . PHP_EOL);
+                }
             }
         }
         throw $e;
