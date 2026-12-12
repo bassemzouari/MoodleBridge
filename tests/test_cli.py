@@ -200,6 +200,25 @@ class TestReadCommands:
         assert "3 byte-identical" in out
         assert "0 downloaded" in out
 
+    def test_sync_reports_unlisted_paths(
+        self, run: Run, run_json: RunJson, fake: FakeMoodle, tmp_path: Path
+    ) -> None:
+        root = str(tmp_path / "alg")
+        assert run("sync", "101", root)[0] == 0
+        contents = fake.handlers["core_course_get_contents"]({})
+        contents[0]["modules"][1]["contents"] = []
+        fake.handlers["core_course_get_contents"] = lambda p: contents
+        code, out, err = run("sync", "101", root, "--dry-run")
+        assert code == 0, err
+        assert "1 previously synced paths not in the current plan" in out
+        assert "00 General/syllabus.pdf" in out
+        assert "not independently checked or removed" in out
+        data = run_json("sync", "101", root)
+        assert isinstance(data, dict)
+        assert data["unlisted_paths"] == ["00 General/syllabus.pdf"]
+        assert data["transferred_bytes"] == 0
+        assert (tmp_path / "alg/00 General/syllabus.pdf").read_bytes() == b"%PDF-fake!!"
+
     @pytest.mark.skipif(os.name == "nt", reason="symlink creation needs privileges on Windows")
     def test_download_ignores_planted_part_symlink(self, run: Run, tmp_path: Path) -> None:
         victim = tmp_path / "victim.txt"

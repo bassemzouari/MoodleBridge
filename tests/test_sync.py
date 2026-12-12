@@ -491,5 +491,62 @@ def test_verify_content_does_not_fetch_unlisted_files(client, fake, tmp_path):
     before = len(fake.requests)
     report = sync_course(client, 101, tmp_path, verify_content=True)
     assert report.count("verified") == 2
+    assert report.unlisted_paths == ["00 General/syllabus.pdf"]
     assert (tmp_path / "00 General" / "syllabus.pdf").read_bytes() == b"%PDF-fake!!"
     assert all(not r.url.path.endswith("/syllabus.pdf") for r in fake.requests[before:])
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_unlisted_paths_are_advisory_only(client, fake, tmp_path, monkeypatch, dry_run):
+    sync_course(client, 101, tmp_path)
+    old = read_manifest(tmp_path)
+    path = "00 General/syllabus.pdf"
+    target = tmp_path / path
+    target.write_bytes(b"local annotations")
+    original_contents = fake.handlers["core_course_get_contents"]
+    fake.handlers["core_course_get_contents"] = lambda p: []
+    before = len(fake.requests)
+    manifest_bytes = (tmp_path / MANIFEST).read_bytes()
+
+    def unexpected_path_check(*args):
+        pytest.fail("Historical paths must not be resolved or checked")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sync_module, "_contained", unexpected_path_check)
+        report = sync_course(client, 101, tmp_path, dry_run=dry_run)
+    assert report.items == []
+    assert report.unlisted_paths == sorted(old["files"])
+    assert report.to_dict()["unlisted_paths"] == sorted(old["files"])
+    assert report.downloaded_bytes == report.transferred_bytes == 0
+    assert target.read_bytes() == b"local annotations"
+    assert (tmp_path / MANIFEST).read_bytes() == manifest_bytes
+    assert not (tmp_path / LOCK).exists()
+    assert all(r.method != "GET" for r in fake.requests[before:])
+
+    fake.handlers["core_course_get_contents"] = original_contents
+    again = sync_course(client, 101, tmp_path)
+    assert again.unlisted_paths == []
+    assert target.read_bytes() == b"local annotations"
+
+
+def test_unlisted_paths_report_rename_without_identity_claim(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    contents = fake.handlers["core_course_get_contents"]({})
+    contents[0]["name"] = "Renamed"
+    fake.handlers["core_course_get_contents"] = lambda p: contents
+    report = sync_course(client, 101, tmp_path)
+    assert report.unlisted_paths == ["00 General/syllabus.pdf"]
+    assert report.count("new") == 1
+    assert (tmp_path / "00 Renamed/syllabus.pdf").read_bytes() == b"%PDF-fake!!"
+    assert (tmp_path / "00 General/syllabus.pdf").read_bytes() == b"%PDF-fake!!"
+    assert set(report.unlisted_paths) <= read_manifest(tmp_path)["files"].keys()
+
+
+def test_listed_paths_with_failed_or_skipped_downloads_are_not_unlisted(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    (tmp_path / "01 Week 1_ Sorting/Slides/extra/deep.txt").unlink()
+    del fake.files["/31/mod_folder/content/0/extra/deep.txt"]
+    report = sync_course(client, 101, tmp_path, max_file_bytes=5)
+    assert report.count("skipped") == 2
+    assert report.count("failed") == 1
+    assert report.unlisted_paths == []
