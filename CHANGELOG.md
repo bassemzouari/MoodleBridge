@@ -4,6 +4,17 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Development infrastructure
+
+- Manual, opt-in PyPI publishing from verified GitHub release artifacts,
+  including signed provenance checks and explicit partial-upload recovery.
+  First publication requires owner setup.
+- Synthetic-only teacher roster and REST authorization probes in the
+  disposable Moodle 4.5/5.3 integration matrix. No production teacher
+  functionality or student-client permission change.
+
 ## [1.4.0] - 2026-12-12
 
 ### Added

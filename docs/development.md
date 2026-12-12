@@ -87,6 +87,22 @@ the site. This is not a distributable production plugin or a grant of
 institutional authorization. The selected academic tables are checked
 around each request; authentication, logging and session records may change.
 
+The REST probe includes 24 scenarios covering approved requests, service and
+token isolation, context, capability and group membership, scope expiry,
+unsupported assignment modes, and small-roster suppression. The probe also
+checks form encoding independently of the PHP query separator configured by
+Moodle 4.5. Run both probes only after the student integration tests in a
+fresh disposable site:
+
+```console
+uv run python integration/lab.py teacher-roster-probe
+uv run python integration/lab.py teacher-rest-probe
+```
+
+These are laboratory qualification commands, not commands for accessing
+an institution's site. The REST probe installs its test-only plugin, so
+repeating it requires a fresh disposable site.
+
 The site listens on `https://localhost:8443` only. The lab streams the
 Moodle checkout into a Docker volume with `git archive`, so the checkout itself
 is never modified. All images are pinned by digest.
