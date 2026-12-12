@@ -104,6 +104,7 @@ class SyncReport(Record):
     destination: str
     dry_run: bool
     items: list[SyncItem] = field(default_factory=list)
+    transferred_bytes: int = 0  # completed downloads, including discarded bytes
 
     def count(self, *actions: str) -> int:
         return sum(1 for item in self.items if item.action in actions)
@@ -252,16 +253,23 @@ def sync_course(
     destination: Path,
     *,
     dry_run: bool = False,
+    verify_content: bool = False,
     max_file_bytes: int = MAX_FILE_BYTES,
     progress: Callable[[SyncItem], None] | None = None,
 ) -> SyncReport:
+    if dry_run and verify_content:
+        raise SyncError(
+            "invalid_argument", "Content verification cannot be combined with a dry run."
+        )
     root = destination.expanduser().resolve()
     if root.exists() and not root.is_dir():
         raise SyncError("not_a_directory", f"{root} is not a directory.")
     if not dry_run:
         root.mkdir(parents=True, exist_ok=True)
     with nullcontext() if dry_run else _destination_lock(root):
-        return _sync_locked(client, course_id, root, dry_run, max_file_bytes, progress)
+        return _sync_locked(
+            client, course_id, root, dry_run, verify_content, max_file_bytes, progress
+        )
 
 
 def _sync_locked(
@@ -269,6 +277,7 @@ def _sync_locked(
     course_id: int,
     root: Path,
     dry_run: bool,
+    verify_content: bool,
     max_file_bytes: int,
     progress: Callable[[SyncItem], None] | None,
 ) -> SyncReport:
@@ -284,6 +293,9 @@ def _sync_locked(
         report.items.append(item)
         if progress is not None:
             progress(item)
+
+    def record_transfer(size: int) -> None:
+        report.transferred_bytes += size
 
     try:
         for planned in plan(sections):
@@ -306,7 +318,7 @@ def _sync_locked(
                         )
                     )
                     continue
-                if all(entry.get(k) == v for k, v in remote.items()):
+                if not verify_content and all(entry.get(k) == v for k, v in remote.items()):
                     # Nothing will be written, so the cheap check is enough for reporting.
                     unchanged = _stat_matches(target, entry) or _content_matches(target, entry)
                     record(
@@ -328,13 +340,15 @@ def _sync_locked(
                 record(SyncItem(planned.path, action, f.size, "dry run"))
                 continue
             try:
-                digest, size, stat = _download(
+                digest, size, stat, published = _download(
                     client,
                     f,
                     root,
                     planned.path,
                     max_file_bytes,
                     entry if action == "updated" else None,
+                    verify_content=verify_content,
+                    record_transfer=record_transfer,
                 )
             except _LocalConflict as exc:
                 record(SyncItem(planned.path, "kept", f.size, exc.message))
@@ -351,7 +365,7 @@ def _sync_locked(
                 "local_size": stat.st_size,
                 "local_mtime_ns": stat.st_mtime_ns,
             }
-            record(SyncItem(planned.path, action, size))
+            record(SyncItem(planned.path, action if published else "verified", size))
     finally:
         if not dry_run:
             manifest.save()
@@ -365,13 +379,17 @@ def _download(
     relative: str,
     max_bytes: int,
     previous: dict[str, Any] | None,
-) -> tuple[str, int, os.stat_result]:
+    *,
+    verify_content: bool,
+    record_transfer: Callable[[int], None],
+) -> tuple[str, int, os.stat_result, bool]:
     target = _contained(root, relative)
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=target.parent)
     try:
         with os.fdopen(fd, "w+b") as handle:
             size = client.download(f.url, handle, max_bytes=max_bytes)
+            record_transfer(size)
             handle.flush()
             os.fsync(handle.fileno())
             handle.seek(0)
@@ -394,9 +412,13 @@ def _download(
                 unchanged = False
             if not unchanged:
                 raise _LocalConflict("local_conflict", "File changed during download; kept.")
+            if verify_content and digest.hexdigest() == previous.get("sha256"):
+                # The downloaded bytes match the managed file, which we just rehashed.
+                # Keep the existing directory entry and its actual local stat.
+                return digest.hexdigest(), size, target.stat(), False
             # This closes the download-sized race, not the remaining check/replace
             # window against non-cooperating external editors.
             os.replace(tmp, target)
     finally:
         Path(tmp).unlink(missing_ok=True)
-    return digest.hexdigest(), size, stat
+    return digest.hexdigest(), size, stat, True

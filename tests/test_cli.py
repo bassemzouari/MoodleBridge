@@ -195,6 +195,10 @@ class TestReadCommands:
         code, out, _ = run("sync", "101", str(tmp_path / "alg"))
         assert code == 0
         assert "3 downloaded" in out
+        code, out, err = run("sync", "101", str(tmp_path / "alg"), "--verify-content")
+        assert code == 0, err
+        assert "3 byte-identical" in out
+        assert "0 downloaded" in out
 
     @pytest.mark.skipif(os.name == "nt", reason="symlink creation needs privileges on Windows")
     def test_download_ignores_planted_part_symlink(self, run: Run, tmp_path: Path) -> None:

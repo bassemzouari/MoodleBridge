@@ -253,10 +253,32 @@ Each file gets one of these outcomes:
 | `new` | The file was downloaded for the first time |
 | `updated` | The file changed on Moodle and your copy was unchanged, so it was replaced |
 | `restored` | You deleted a synced file, so it was downloaded again |
-| `unchanged` | Nothing to do |
+| `unchanged` | Remote metadata matches the manifest and no local change was detected; bytes were not fetched again |
+| `verified` | In content-verification mode, downloaded bytes matched the managed local content; the file was not replaced |
 | `kept` | Your local file differs from what was synced, or existed before, so it was left alone |
 | `skipped` | The file is larger than the size limit (512 MB) |
 | `failed` | The download failed. The command exits with an error after finishing the others. |
+
+By default, sync uses fresh file metadata (URL, size and modification time)
+to decide which managed files need downloading. Equal metadata is not proof
+of equal bytes. To explicitly re-download eligible files and compare content:
+
+```bash
+moodlebridge sync ALG ~/Courses/Algorithms --verify-content
+```
+
+This opt-in mode hashes managed local files before downloading and again
+before replacing them. It preserves local edits, including edits that retain
+size and modification time. Byte-identical files are left in place, while
+changed content is published using the existing conflict checks. New and
+missing files follow the normal sync rules. The mode still requires a fresh
+inventory and obeys the existing per-file size limit; it does not fetch files
+that are absent from that inventory. It is incompatible with `--dry-run`.
+It can transfer substantially more data. The JSON report includes
+`transferred_bytes`, counting completed downloads even when no file was
+published; it excludes failed partial transfers, retry traffic and protocol
+overhead. This is not a measurement of total network traffic. Neither mode
+provides an atomic remote snapshot or a guarantee of continued access.
 
 Files are never deleted when they disappear from Moodle. A folder is bound to
 one site, course and authenticated account (manifest version 2).

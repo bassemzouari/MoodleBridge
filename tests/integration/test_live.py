@@ -156,6 +156,10 @@ def test_sync(lab: dict[str, Any], live: MoodleClient, tmp_path: Path) -> None:
     assert "CLRS" in next(tmp_path.rglob("index.html")).read_text()
     second = sync_course(live, lab["courses"]["alg"], tmp_path)
     assert second.count("unchanged") == 4
+    verified = sync_course(live, lab["courses"]["alg"], tmp_path, verify_content=True)
+    assert verified.count("verified") == 4
+    assert verified.downloaded_bytes == 0
+    assert verified.transferred_bytes == first.downloaded_bytes
 
 
 def test_assignments_and_submission(lab: dict[str, Any], live: MoodleClient) -> None:
