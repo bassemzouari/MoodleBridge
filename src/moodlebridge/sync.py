@@ -105,6 +105,7 @@ class SyncReport(Record):
     dry_run: bool
     items: list[SyncItem] = field(default_factory=list)
     transferred_bytes: int = 0  # completed downloads, including discarded bytes
+    unlisted_paths: list[str] = field(default_factory=list)
 
     def count(self, *actions: str) -> int:
         return sum(1 for item in self.items if item.action in actions)
@@ -284,10 +285,17 @@ def _sync_locked(
     user_id = client.info().user_id
     manifest = _Manifest(root, client.base.value, course_id, user_id)
     sections = client.course_contents(course_id)
+    planned_files = plan(sections)
+    current_paths = {item.path for item in planned_files}
+    # Historical path strings only: absence from this plan is not proof of deletion,
+    # loss of access, or a stable remote identity change. Do not inspect these paths.
+    unlisted_paths = sorted(manifest.files.keys() - current_paths)
     # Bind ownership before any downloads, including if the process is interrupted.
     if not dry_run and not manifest.exists:
         manifest.save()
-    report = SyncReport(course_id=course_id, destination=str(root), dry_run=dry_run)
+    report = SyncReport(
+        course_id=course_id, destination=str(root), dry_run=dry_run, unlisted_paths=unlisted_paths
+    )
 
     def record(item: SyncItem) -> None:
         report.items.append(item)
@@ -298,7 +306,7 @@ def _sync_locked(
         report.transferred_bytes += size
 
     try:
-        for planned in plan(sections):
+        for planned in planned_files:
             f = planned.file
             target = _contained(root, planned.path)
             entry = manifest.files.get(planned.path)

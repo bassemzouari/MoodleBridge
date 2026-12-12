@@ -149,6 +149,7 @@ def test_sync(lab: dict[str, Any], live: MoodleClient, tmp_path: Path) -> None:
     first = sync_course(live, lab["courses"]["alg"], tmp_path)
     assert first.count("failed") == 0
     assert first.count("new") == 4  # three files plus the page's index.html
+    assert first.unlisted_paths == []
     synced = {p.name: p.read_text() for p in tmp_path.rglob("*.txt")}
     assert synced == {
         name: lab["files"][name] for name in ("syllabus.txt", "slides.txt", "extra.txt")
@@ -156,8 +157,10 @@ def test_sync(lab: dict[str, Any], live: MoodleClient, tmp_path: Path) -> None:
     assert "CLRS" in next(tmp_path.rglob("index.html")).read_text()
     second = sync_course(live, lab["courses"]["alg"], tmp_path)
     assert second.count("unchanged") == 4
+    assert second.unlisted_paths == []
     verified = sync_course(live, lab["courses"]["alg"], tmp_path, verify_content=True)
     assert verified.count("verified") == 4
+    assert verified.unlisted_paths == []
     assert verified.downloaded_bytes == 0
     assert verified.transferred_bytes == first.downloaded_bytes
 

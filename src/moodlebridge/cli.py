@@ -864,6 +864,11 @@ def cmd_sync(ctx: Context) -> None:
                 f"{report.count('verified')} byte-identical; "
                 f"{size(report.transferred_bytes)} received in completed downloads"
             )
+        if report.unlisted_paths:
+            print(f"{len(report.unlisted_paths)} previously synced paths not in the current plan:")
+            for path in report.unlisted_paths:
+                print(f"  {path!r}")
+            print("These historical paths were not independently checked or removed.")
 
     ctx.out.emit(report, human)
     if report.count("failed"):

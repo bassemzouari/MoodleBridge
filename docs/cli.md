@@ -280,6 +280,19 @@ published; it excludes failed partial transfers, retry traffic and protocol
 overhead. This is not a measurement of total network traffic. Neither mode
 provides an atomic remote snapshot or a guarantee of continued access.
 
+The report also includes `unlisted_paths` (a sorted list of previously synced
+relative path strings absent from the current file plan). The comparison is
+case-sensitive even on case-insensitive filesystems; different strings may
+refer to the same local entry. The CLI displays
+these paths when nonempty, including on dry runs. This advisory information
+comes from the account-bound manifest, not from independently inspecting
+historical local files or querying their old URLs. A rename, visibility change, incomplete
+inventory or path disambiguation can cause a path to be absent; it is not
+proof of deletion or loss of access. Conversely, an identical planned path
+is not proof of an identical remote resource. Listed files that are skipped
+or fail to download are not classified as unlisted. Historical entries are
+retained; no local file existence or integrity check is implied for them.
+
 Files are never deleted when they disappear from Moodle. A folder is bound to
 one site, course and authenticated account (manifest version 2).
 Version 1 manifests lack account ownership and are refused, including for dry

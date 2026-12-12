@@ -4,6 +4,14 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Advisory reporting of previously synchronized paths absent from the current
+  file plan, without independently inspecting historical files, fetching old
+  URLs or deleting copies.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added
