@@ -3,15 +3,24 @@
 ## 1. Install
 
 MoodleBridge needs Python 3.12 or newer on Windows, macOS or Linux.
+Install from [PyPI](https://pypi.org/project/moodlebridge/):
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.5.0
+uv tool install moodlebridge
 ```
 
 With pipx instead of uv:
 
 ```console
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.5.0
+pipx install moodlebridge
+```
+
+For an existing virtual environment, use `python -m pip install moodlebridge`.
+Use `moodlebridge==1.5.0` in place of `moodlebridge` to select this exact version.
+A pinned GitHub installation is also available:
+
+```console
+uv tool install git+https://github.com/BassemZouari/MoodleBridge@v1.5.0
 ```
 
 Check the installation:
@@ -75,8 +84,17 @@ moodlebridge download <URL> -o ~/Downloads
 moodlebridge sync ALG ~/Courses/Algorithms    # mirror all course files
 ```
 
-Run `sync` again at any time; it downloads only new and changed files.
-It never deletes files or overwrites files you changed.
+Run `sync` again at any time. By default, it uses remote metadata to decide
+which files need downloading. To detect eligible content changes even when
+metadata is unchanged, explicitly use:
+
+```console
+moodlebridge sync ALG ~/Courses/Algorithms --verify-content
+```
+
+This mode transfers more data to compare file contents. Sync preserves local
+edits and never deletes files. Avoid editing the destination during sync;
+see the [CLI reference](cli.md#sync) for the concurrency limitations.
 
 ## 6. Connect an AI assistant (optional)
 
